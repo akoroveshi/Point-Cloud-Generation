@@ -32,9 +32,9 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 |---|---|---|---|---|---|---|
 | DiT | 0.0110 | 0.5850 | 0.5181 | **0.7295** | 0.0108 | 0.1274 |
 | PTv3 | **0.0106** | **0.6074** | 0.5234 | 0.7041 | 0.0105 | 0.1271 |
-| PTv3+DiT | 0.0110 | 0.5723 | **0.5161** | 0.7217 | **0.0103** | **0.1261** |
+| PTv3+DiT | 0.0107 | 0.5762 | **0.5049** | 0.7217 | **0.0103** | **0.1254** |
 
-- DiT has the best class accuracy. Base PTv3 has the best MMD and COV. PTv3+DiT has the best 1-NNA and EMD.
+- DiT has the best class accuracy and 1-NNA, while base PTv3 leads on MMD-CD by a very small difference and COV-CD.
 
 ### eps-prediction
 
@@ -72,8 +72,8 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 | Run | triangle | square | rectangle | pentagon | hexagon | circle | star | cross |
 |---|---|---|---|---|---|---|---|---|
 | PTv3+DiT x | 0.01400 | **0.01005** | **0.01448** | 0.00867 | 0.00791 | 0.00801 | **0.00797** | 0.01287 |
-| PTv3+DiT v | 0.01390 | 0.01076 | 0.01663 | 0.00874 | 0.00789 | 0.00743 | 0.00966 | 0.01310 |
-| PTv3+DiT eps | **0.01387** | 0.01067 | 0.01664 | **0.00854** | **0.00743** | **0.00700** | 0.00908 | **0.01266** |
+| PTv3+DiT v | **0.01382** | 0.01033 | 0.01615 | 0.00899 | 0.00817 | **0.00663** | 0.00824 | 0.01314 |
+| PTv3+DiT eps | 0.01387 | 0.01067 | 0.01664 | **0.00854** | **0.00743** | 0.00700 | 0.00908 | **0.01266** |
 
 
 ## Legend
