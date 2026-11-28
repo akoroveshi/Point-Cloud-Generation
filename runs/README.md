@@ -1,4 +1,4 @@
-# DiT vs PTv3 vs PTv3+DiT — x, v and eps prediction (30k steps)
+# DiT vs PTv3 vs PTv3+DiT — x, v and eps prediction (30k steps) UNDER WORK
 
 ## Setup
 
