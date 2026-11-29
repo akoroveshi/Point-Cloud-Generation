@@ -1,0 +1,26 @@
+[classifier] loaded /visinf/projects_students/lab_akorov/runs/classifier.pt
+
+real clouds: classifier accuracy 1.0000
+            triangle   square rectangl pentagon  hexagon   circle     star    cross   | acc
+  triangle       128        0        0        0        0        0        0        0   | 1.00
+    square         0      128        0        0        0        0        0        0   | 1.00
+ rectangle         0        0      128        0        0        0        0        0   | 1.00
+  pentagon         0        0        0      128        0        0        0        0   | 1.00
+   hexagon         0        0        0        0      128        0        0        0   | 1.00
+    circle         0        0        0        0        0      128        0        0   | 1.00
+      star         0        0        0        0        0        0      128        0   | 1.00
+     cross         0        0        0        0        0        0        0      128   | 1.00
+
+===== /visinf/projects_students/lab_akorov/runs/dit_30k_15kparam_eps/ckpt.pt  (dit, pred=eps, cfg=1.0) =====
+
+generated clouds: classifier accuracy 0.9297
+            triangle   square rectangl pentagon  hexagon   circle     star    cross   | acc
+  triangle       126        2        0        0        0        0        0        0   | 0.98
+    square         1      120        0        6        1        0        0        0   | 0.94
+ rectangle         3        1      124        0        0        0        0        0   | 0.97
+  pentagon         0        0        0      106       22        0        0        0   | 0.83
+   hexagon         0        0        0        9      110        9        0        0   | 0.86
+    circle         0        0        0        0        6      122        0        0   | 0.95
+      star         0        0        0        0        0        0      125        3   | 0.98
+     cross         2        0        0        0        0        0        7      119   | 0.93
+most frequent mix-ups: pentagon->hexagon (22), hexagon->pentagon (9), hexagon->circle (9), cross->star (7), square->pentagon (6)

@@ -8,7 +8,7 @@ A second, independent set of REAL clouds is scored the same way: the best values
 """
 import argparse
 import os
-
+import numpy as np
 import torch
 
 from pcfm.data.shapes import ShapeSampler, aug_kwargs
@@ -24,7 +24,7 @@ def main():
     ap.add_argument("--n_per_class", type=int, default=64)
     ap.add_argument("--steps", type=int, default=50)
     ap.add_argument("--cfg", type=float, default=1.0)
-    ap.add_argument("--seeds", type=int, default=3, help="noise seeds (overfit checkpoints)")
+    ap.add_argument("--seeds", type=int, default=0, help="noise seeds (overfit checkpoints)")
     ap.add_argument("--bs", type=int, default=256)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = ap.parse_args()
@@ -38,6 +38,7 @@ def main():
     model.load_state_dict(ck["ema"])  # EMA weights
     model.eval()
     aug = aug_kwargs(a)
+    n_seeds = args.seeds or (3 if a["overfit"] else 5)
     print(f"loaded {args.ckpt} (step {ck['step']}): {a['model']}, pred={a['pred']}, shapes={names}")
 
     def generate(y, steps, method="heun", seed=0):
@@ -56,7 +57,7 @@ def main():
         for method in ("heun", "euler"):
             for steps in (args.steps, 4 * args.steps):
                 cds, emds = [], []
-                for s in range(args.seeds):
+                for s in range(n_seeds):
                     gen = generate(Yo, steps, method, s)
                     cds.append(chamfer(gen, Xo).cpu()); emds.append(emd(gen, Xo))
                 cd, em = torch.stack(cds).mean(0), torch.stack(emds).mean(0)
@@ -66,23 +67,43 @@ def main():
     ref, ry = sampler.fixed_set(args.n_per_class, seed=1234, augment=True, **aug)
     real2, ry2 = sampler.fixed_set(args.n_per_class, seed=999, augment=True, **aug)
     y = torch.arange(C, device=dev).repeat_interleave(args.n_per_class)
-    gen = generate(y, args.steps)
-
-    mg, per = distribution_metrics(gen, y, ref, ry, C)
     mr, _ = distribution_metrics(real2, ry2, ref, ry, C)
-    rows = [("MMD-CD (lower better)", mg["mmd_cd"], mr["mmd_cd"]),
-            ("COV-CD (higher better)", mg["cov_cd"], mr["cov_cd"]),
-            ("1-NNA (50% ideal)", mg["nna"], mr["nna"]),
-            ("class accuracy", class_accuracy(gen, y, ref, ry), class_accuracy(real2, ry2, ref, ry)),
-            ("nearest-ref Chamfer", nn_chamfer(gen, y, ref, ry).mean().item(), nn_chamfer(real2, ry2, ref, ry).mean().item()),
-            ("nearest-ref EMD", nn_emd(gen, y, ref, ry).mean().item(), nn_emd(real2, ry2, ref, ry).mean().item())]
-    print(f"\n{args.n_per_class} clouds per class, {args.steps} Heun steps, cfg={args.cfg}")
-    print(f"{'metric':26s} {'generated':>10s} {'real vs real':>13s}")
-    for n, v, r in rows:
-        print(f"{n:26s} {v:10.4f} {r:13.4f}")
-    print("\nper-class MMD-CD: " + ", ".join(f"{n} {v:.5f}" for n, v in zip(names, per["mmd_cd"])))
-    save_class_grid(os.path.splitext(args.ckpt)[0] + "_eval.png", gen.view(C, args.n_per_class, -1, 2)[:, :6].cpu(), names)
+    names_m = ["MMD-CD (lower better)", "COV-CD (higher better)", "1-NNA (50% ideal)", "class accuracy",
+               "nearest-ref Chamfer", "nearest-ref EMD"]
+    real_vals = np.array([float(mr["mmd_cd"]), float(mr["cov_cd"]), float(mr["nna"]),
+                          float(class_accuracy(real2, ry2, ref, ry)),
+                          nn_chamfer(real2, ry2, ref, ry).mean().item(), nn_emd(real2, ry2, ref, ry).mean().item()])
+    vals, pers = [], []
+    for sd in range(n_seeds):
+        gen = generate(y, args.steps, seed=sd)
+        mg, per = distribution_metrics(gen, y, ref, ry, C)
+        vals.append([float(mg["mmd_cd"]), float(mg["cov_cd"]), float(mg["nna"]),
+                     float(class_accuracy(gen, y, ref, ry)),
+                     nn_chamfer(gen, y, ref, ry).mean().item(), nn_emd(gen, y, ref, ry).mean().item()])
+        pers.append([float(v) for v in per["mmd_cd"]])
+        print(f"  noise seed {sd + 1}/{n_seeds} done", flush=True)
+        if sd == 0:
+            save_class_grid(os.path.splitext(args.ckpt)[0] + "_eval.png", gen.view(C, args.n_per_class, -1, 2)[:, :6].cpu(), names)
+    V, P = np.array(vals), np.array(pers)
+    mean = V.mean(0)
+    std = V.std(0, ddof=1) if n_seeds > 1 else np.zeros_like(mean)
 
+    lines = [f"{args.n_per_class} clouds per class, {args.steps} Heun steps, cfg={args.cfg}, "
+             f"{n_seeds} noise seeds (mean +- std over seeds)",
+             f"{'metric':26s} {'generated':>10s} {'std':>8s} {'real vs real':>13s}"]
+    for k, n in enumerate(names_m):
+        lines.append(f"{n:26s} {mean[k]:10.4f} {std[k]:8.4f} {real_vals[k]:13.4f}")
+    lines.append("")
+    lines.append("per noise seed:  " + " ".join(f"{n.split(' ')[0][:9]:>10s}" for n in names_m))
+    for sd in range(n_seeds):
+        lines.append(f"  seed {sd:<2d}        " + " ".join(f"{v:10.4f}" for v in V[sd]))
+    lines.append("")
+    lines.append("per-class MMD-CD (mean over seeds): " + ", ".join(f"{n} {v:.5f}" for n, v in zip(names, P.mean(0))))
+    text = "\n".join(lines)
+    print("\n" + text)
+    with open(os.path.splitext(args.ckpt)[0] + "_eval.txt", "w") as f:
+        f.write(text + "\n")
+    print(f"\nsaved {os.path.splitext(args.ckpt)[0]}_eval.txt and _eval.png (samples of noise seed 0)")
 
 if __name__ == "__main__":
     main()

@@ -1,0 +1,22 @@
+loaded /visinf/projects_students/lab_akorov/runs/dit_30k_15kparam_x/ckpt.pt: dit, pred=x, trained with p_drop=0.1
+[classifier] loaded /visinf/projects_students/lab_akorov/runs/classifier.pt
+cfg 1.0: done | top mix-ups: pentagon->hexagon (22), hexagon->circle (15), square->pentagon (7)
+cfg 1.5: done | top mix-ups: pentagon->hexagon (13), circle->hexagon (9), hexagon->circle (5)
+cfg 2.0: done | top mix-ups: circle->hexagon (6), triangle->rectangle (2), hexagon->circle (2)
+cfg 3.0: done | top mix-ups: triangle->rectangle (13), circle->hexagon (13), triangle->cross (4)
+cfg 4.0: done | top mix-ups: triangle->rectangle (17), triangle->circle (10), star->triangle (10)
+cfg 6.0: done | top mix-ups: triangle->circle (65), star->triangle (21), triangle->rectangle (14)
+
+128 clouds per class, 50 Heun steps, noise seed 0 (same noise for every cfg)
+         cfg       MMD-CD       COV-CD        1-NNA   NN-Chamfer NN-class-acc      clf-acc      mix-ups
+        real       0.0098       0.5986       0.4839       0.0098       0.7402       1.0000            0
+         1.0       0.0112       0.5801       0.5176       0.0108       0.6895       0.9463           55
+         1.5       0.0115       0.5498       0.5464       0.0105       0.7617       0.9668           34
+         2.0       0.0125       0.5205       0.5889       0.0112       0.7656       0.9883           12
+         3.0       0.0169       0.4658       0.6709       0.0142       0.7998       0.9678           33
+         4.0       0.0252       0.3818       0.7476       0.0217       0.7842       0.9453           56
+         6.0       0.0545       0.3086       0.8345       0.0520       0.7969       0.8877          115
+real = a second set of real clouds (best possible values); mix-ups = generated clouds the classifier assigns to another class
+
+unconditional samples (null class), classifier votes: triangle 14, square 8, rectangle 5, pentagon 3, hexagon 6, circle 1, star 4, cross 7
+saved to /visinf/projects_students/lab_akorov/runs/dit_30k_15kparam_x/cfg_sweep

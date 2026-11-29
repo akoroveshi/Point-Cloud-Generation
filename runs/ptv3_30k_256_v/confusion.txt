@@ -1,0 +1,26 @@
+[classifier] loaded /visinf/projects_students/lab_akorov/runs/classifier.pt
+
+real clouds: classifier accuracy 1.0000
+            triangle   square rectangl pentagon  hexagon   circle     star    cross   | acc
+  triangle       128        0        0        0        0        0        0        0   | 1.00
+    square         0      128        0        0        0        0        0        0   | 1.00
+ rectangle         0        0      128        0        0        0        0        0   | 1.00
+  pentagon         0        0        0      128        0        0        0        0   | 1.00
+   hexagon         0        0        0        0      128        0        0        0   | 1.00
+    circle         0        0        0        0        0      128        0        0   | 1.00
+      star         0        0        0        0        0        0      128        0   | 1.00
+     cross         0        0        0        0        0        0        0      128   | 1.00
+
+===== /visinf/projects_students/lab_akorov/runs/ptv3_30k_256_v/ckpt.pt  (ptv3, pred=v, cfg=1.0) =====
+
+generated clouds: classifier accuracy 0.9414
+            triangle   square rectangl pentagon  hexagon   circle     star    cross   | acc
+  triangle       127        0        0        0        0        0        1        0   | 0.99
+    square         2      124        0        1        0        0        0        1   | 0.97
+ rectangle         3        0      124        0        0        0        0        1   | 0.97
+  pentagon         0        2        1      116        7        1        0        1   | 0.91
+   hexagon         0        1        0        5      116        5        0        1   | 0.91
+    circle         0        3        0        2       15      103        0        5   | 0.80
+      star         0        0        0        0        0        0      127        1   | 0.99
+     cross         0        0        0        0        0        0        1      127   | 0.99
+most frequent mix-ups: circle->hexagon (15), pentagon->hexagon (7), hexagon->pentagon (5), hexagon->circle (5), circle->cross (5)

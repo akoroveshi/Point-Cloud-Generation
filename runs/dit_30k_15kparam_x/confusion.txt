@@ -1,0 +1,26 @@
+[classifier] loaded /visinf/projects_students/lab_akorov/runs/classifier.pt
+
+real clouds: classifier accuracy 1.0000
+            triangle   square rectangl pentagon  hexagon   circle     star    cross   | acc
+  triangle       128        0        0        0        0        0        0        0   | 1.00
+    square         0      128        0        0        0        0        0        0   | 1.00
+ rectangle         0        0      128        0        0        0        0        0   | 1.00
+  pentagon         0        0        0      128        0        0        0        0   | 1.00
+   hexagon         0        0        0        0      128        0        0        0   | 1.00
+    circle         0        0        0        0        0      128        0        0   | 1.00
+      star         0        0        0        0        0        0      128        0   | 1.00
+     cross         0        0        0        0        0        0        0      128   | 1.00
+
+===== /visinf/projects_students/lab_akorov/runs/dit_30k_15kparam_x/ckpt.pt  (dit, pred=x, cfg=1.0) =====
+
+generated clouds: classifier accuracy 0.9209
+            triangle   square rectangl pentagon  hexagon   circle     star    cross   | acc
+  triangle       127        0        0        0        0        0        1        0   | 0.99
+    square         1      119        0        6        1        1        0        0   | 0.93
+ rectangle         5        2      121        0        0        0        0        0   | 0.95
+  pentagon         0        0        0       97       31        0        0        0   | 0.76
+   hexagon         0        0        0        1      106       21        0        0   | 0.83
+    circle         0        0        0        0        4      124        0        0   | 0.97
+      star         4        0        0        0        0        0      123        1   | 0.96
+     cross         0        0        0        0        0        0        2      126   | 0.98
+most frequent mix-ups: pentagon->hexagon (31), hexagon->circle (21), square->pentagon (6), rectangle->triangle (5), star->triangle (4)

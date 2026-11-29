@@ -4,7 +4,7 @@ import os
 import torch
 
 from pcfm.data import ShapeSampler
-from pcfm.flow import sample
+from pcfm.flow_matching import sample
 from pcfm.models import build_model
 
 

@@ -1,0 +1,17 @@
+128 clouds per class, 50 Heun steps, cfg=1.0, 5 noise seeds (mean +- std over seeds)
+metric                      generated      std  real vs real
+MMD-CD (lower better)          0.0108   0.0001        0.0098
+COV-CD (higher better)         0.5998   0.0082        0.5986
+1-NNA (50% ideal)              0.5147   0.0136        0.4839
+class accuracy                 0.7105   0.0109        0.7402
+nearest-ref Chamfer            0.0107   0.0002        0.0098
+nearest-ref EMD                0.1284   0.0007        0.1255
+
+per noise seed:      MMD-CD     COV-CD      1-NNA      class  nearest-r  nearest-r
+  seed 0             0.0107     0.6064     0.5078     0.7256     0.0109     0.1289
+  seed 1             0.0108     0.5869     0.5176     0.7129     0.0108     0.1292
+  seed 2             0.0106     0.5967     0.4990     0.7139     0.0105     0.1277
+  seed 3             0.0108     0.6055     0.5356     0.7031     0.0109     0.1286
+  seed 4             0.0109     0.6035     0.5137     0.6973     0.0107     0.1275
+
+per-class MMD-CD (mean over seeds): triangle 0.01378, square 0.01042, rectangle 0.01545, pentagon 0.00888, hexagon 0.00820, circle 0.00754, star 0.00874, cross 0.01312

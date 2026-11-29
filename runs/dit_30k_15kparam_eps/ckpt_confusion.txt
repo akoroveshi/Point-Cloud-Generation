@@ -1,0 +1,11 @@
+generated clouds: classifier accuracy 0.9221  (mean of 5 seeds: 0.9221 +- 0.0083; matrix = counts summed over seeds)
+            triangle   square rectangl pentagon  hexagon   circle     star    cross   | acc
+  triangle       627       12        0        0        0        0        1        0   | 0.98
+    square         4      604        0       28        4        0        0        0   | 0.94
+ rectangle        19        3      615        0        0        0        0        3   | 0.96
+  pentagon         0        4        0      516      117        3        0        0   | 0.81
+   hexagon         0        0        1       43      534       62        0        0   | 0.83
+    circle         0        0        0        2       42      596        0        0   | 0.93
+      star        11        0        0        0        0        0      624        5   | 0.97
+     cross         4        0        0        0        0        0       31      605   | 0.95
+most frequent mix-ups: pentagon->hexagon (117), hexagon->circle (62), hexagon->pentagon (43), circle->hexagon (42), cross->star (31)

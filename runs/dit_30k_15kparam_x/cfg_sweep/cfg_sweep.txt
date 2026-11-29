@@ -1,0 +1,12 @@
+128 clouds per class, 50 Heun steps, 5 noise seeds per cfg (same seeds for every cfg), mean +- std
+   cfg          MMD-CD          COV-CD           1-NNA      NN-Chamfer    NN-class-acc         clf-acc         mix-ups
+  real  0.0098+-0.0000  0.5986+-0.0000  0.4839+-0.0000  0.0098+-0.0000  0.7402+-0.0000  1.0000+-0.0000       0.0+- 0.0
+     1  0.0111+-0.0002  0.5855+-0.0080  0.5185+-0.0142  0.0111+-0.0001  0.6834+-0.0107  0.9291+-0.0076      72.6+- 7.8
+   1.5  0.0113+-0.0002  0.5707+-0.0040  0.5443+-0.0137  0.0106+-0.0002  0.7506+-0.0046  0.9729+-0.0049      27.8+- 5.0
+     2  0.0127+-0.0004  0.5250+-0.0084  0.5820+-0.0122  0.0111+-0.0002  0.7715+-0.0062  0.9809+-0.0049      19.6+- 5.0
+     3  0.0182+-0.0007  0.4461+-0.0072  0.6713+-0.0045  0.0139+-0.0003  0.7877+-0.0084  0.9729+-0.0030      27.8+- 3.0
+     4  0.0274+-0.0002  0.3881+-0.0080  0.7347+-0.0125  0.0223+-0.0009  0.7861+-0.0032  0.9568+-0.0041      44.2+- 4.1
+     6  0.0535+-0.0020  0.3064+-0.0064  0.8251+-0.0102  0.0544+-0.0025  0.7777+-0.0139  0.8936+-0.0089     109.0+- 9.1
+real = a second set of real clouds (best possible values); mix-ups = generated clouds (out of 1024) that the classifier assigns to another class
+
+unconditional samples (null class, 48 clouds), classifier votes: triangle 10, square 8, rectangle 8, pentagon 2, hexagon 6, circle 1, star 3, cross 10
