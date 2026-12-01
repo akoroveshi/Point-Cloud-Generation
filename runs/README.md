@@ -1,4 +1,4 @@
-# DiT vs PTv3 vs PTv3+DiT — x, v and eps prediction (30k steps) UNDER WORK
+# DiT vs PTv3 vs PTv3+DiT — x, v and eps prediction (30k steps)
 
 ## Setup
 
@@ -28,6 +28,12 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 | PTv3 | **0.0104 ± 0.0001** | 0.5820 ± 0.0139 | 0.5309 ± 0.0096 | 0.6918 ± 0.0111 | **0.0102 ± 0.0002** | 0.1282 ± 0.0006 |
 | PTv3+DiT | **0.0105 ± 0.0002** | **0.5867 ± 0.0060** | 0.5224 ± 0.0153 | **0.7275 ± 0.0037** | 0.0104 ± 0.0001 | 0.1282 ± 0.0010 |
 | *Real vs real* | *0.0098* | *0.5986* | *0.4839* | *0.7402* | *0.0098* | *0.1255* |
+
+<p align="center">
+  <img src="dit_30k_15kparam_x/ckpt_eval.png" width=45%>
+  <    >
+  <img src="ptv3_dit_30k_256_x/ckpt_eval.png" width=45%>
+</p>
   
 ### v-prediction
 
@@ -35,8 +41,14 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 |---|---|---|---|---|---|---|
 | DiT | **0.0107 ± 0.0001** | **0.5887 ± 0.0186** | **0.5021 ± 0.0129** | **0.7217 ± 0.0111** | 0.0107 ± 0.0002 | **0.1268 ± 0.0009** |
 | PTv3 | **0.0107 ± 0.0003** | 0.5850 ± 0.0068 | 0.5181 ± 0.0183 | 0.7135 ± 0.0161 | **0.0106 ± 0.0003** | 0.1274 ± 0.0011 |
-| PTv3+DiT | 0.0108 ± 0.0004 | 0.5842 ± 0.0066 | 0.5137 ± 0.0142 | 0.7152 ± 0.0051 | 0.0108 ± 0.0003 | 0.1278 ± 0.0013 |
+| PTv3+DiT | **0.0108 ± 0.0004** | 0.5842 ± 0.0066 | 0.5137 ± 0.0142 | 0.7152 ± 0.0051 | 0.0108 ± 0.0003 | 0.1278 ± 0.0013 |
 | *Real vs real* | *0.0098* | *0.5986* | *0.4839* | *0.7402* | *0.0098* | *0.1255* |
+
+<p align="center">
+  <img src="dit_30k_15kparam_v/ckpt_eval.png" width=45%>
+  <    >
+  <img src="ptv3_dit_30k_256_v/ckpt_eval.png" width=45%>
+</p>
 
 ### eps-prediction
 
@@ -47,7 +59,11 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 | PTv3+DiT | **0.0108 ± 0.0001** | **0.5998 ± 0.0082** | **0.5147 ± 0.0136** | **0.7105 ± 0.0109** | **0.0107 ± 0.0002** | **0.1284 ± 0.0007** |
 | *Real vs real* | *0.0098* | *0.5986* | *0.4839* | *0.7402* | *0.0098* | *0.1255* |
 
-- PTv3+DiT is best on all six metrics. The DiT is worst on MMD. Base PTv3 is worst on class accuracy and 1-NNA.
+<p align="center">
+  <img src="dit_30k_15kparam_eps/ckpt_eval.png" width=45%>
+  <     >
+  <img src="ptv3_dit_30k_256_eps/ckpt_eval.png" width=45%>
+</p>
 
 ### Average over x, v, eps
 
@@ -99,17 +115,38 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 | PTv3 | 0.8992 ± 0.0044 | 0.9414 ± 0.0090 | 0.6168 ± 0.0221 |
 | PTv3+DiT | **0.9836 ± 0.0033** | **0.9785 ± 0.0054** | **0.9611 ± 0.0068** |
 
+**DiT Confusion Matrix: Best case, v-prediction**
+<p align="center">
+<img src="dit_30k_15kparam_x/ckpt_confusion.png" width=33%>
+<img src="dit_30k_15kparam_v/ckpt_confusion.png" width=33%>
+<img src="dit_30k_15kparam_eps/ckpt_confusion.png" width=33%>
+</p>
+
 | Run | top 3 mix-ups |
 |---|---|
 | DiT x | **pentagon → hexagon (98)**, **hexagon → circle (91)**, square → pentagon (32) |
 | DiT v | circle → hexagon (45), pentagon → hexagon (30), hexagon → circle (20) |
 | DiT eps | **pentagon → hexagon (117)**, **hexagon → circle (62)**, hexagon → pentagon (43) |
 
+**PTv3 Confusion Matrix: Worst case, eps-prediction**
+<p align="center">
+<img src="ptv3_30k_256_x/ckpt_confusion.png" width=33%>
+<img src="ptv3_30k_256_v/ckpt_confusion.png" width=33%>
+<img src="ptv3_30k_256_eps/ckpt_confusion.png" width=33%>
+</p>
+
 | Run | top 3 mix-ups |
 |---|---|
 | PTv3 x | pentagon → hexagon (126), circle → hexagon (59), square → pentagon (56) |
 | PTv3 v | circle → hexagon (69), pentagon → hexagon (48), hexagon → pentagon (27) |
 | PTv3 eps | **pentagon → square (246)**, **circle → hexagon (184)**, **hexagon → pentagon (171)** |
+
+**PTv3 + DiT Confusion Matrix: Best case, v-prediction**
+<p align="center">
+<img src="ptv3_dit_30k_256_x/ckpt_confusion.png" width=33%>
+<img src="ptv3_dit_30k_256_v/ckpt_confusion.png" width=33%>
+<img src="ptv3_dit_30k_256_eps/ckpt_confusion.png" width=33%>
+</p>
 
 | Run | top 3 mix-ups |
 |---|---|
@@ -164,6 +201,15 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 | 6 | 0.0443 ± 0.0007 | 0.3406 ± 0.0035 | 0.7984 ± 0.0053 | 0.0564 ± 0.0034 | 0.7504 ± 0.0096 | 0.8883 ± 0.0053 | 114.4 ± 5.5 |
 | *Real vs real* | *0.0098* | *0.5986* | *0.4839* | *0.0098* | *0.7402* | *1.0000* | – |
 
+**CFG 1, 2, 4**
+<p align="center">
+<img src="dit_30k_15kparam_v/cfg_sweep/cfg_1.png" width=30%>
+  <   >
+<img src="dit_30k_15kparam_v/cfg_sweep/cfg_2.png" width=30%>
+  <   >
+<img src="dit_30k_15kparam_v/cfg_sweep/cfg_4.png" width=30%>
+</p>
+
 **PTv3 v-prediction**
 | cfg | MMD-CD ↓ | COV-CD ↑ | 1-NNA (0.5 ideal) | NN-Chamfer ↓ | NN-class-acc ↑ | Clf acc ↑ | Mix-ups (of 1024) ↓ |
 |---|---|---|---|---|---|---|---|
@@ -175,6 +221,15 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 | 6 | 0.0609 ± 0.0018 | 0.3420 ± 0.0101 | 0.7958 ± 0.0086 | 0.0320 ± 0.0003 | 0.7141 ± 0.0143 | 0.8504 ± 0.0091 | 153.2 ± 9.3 |
 | *Real vs real* | *0.0098* | *0.5986* | *0.4839* | *0.0098* | *0.7402* | *1.0000* | – |
 
+**CFG 1, 2, 4**
+<p align="center">
+<img src="ptv3_30k_256_v/cfg_sweep/cfg_1.png" width=30%>
+  <   >
+<img src="ptv3_30k_256_v/cfg_sweep/cfg_2.png" width=30%>
+  <   >
+<img src="ptv3_30k_256_v/cfg_sweep/cfg_4.png" width=30%>
+</p>
+
 **PTv3+DiT v-prediction**
 | cfg | MMD-CD | COV-CD | 1-NNA | clf acc | mix-ups (of 1024) |
 |---|---|---|---|---|---|
@@ -185,6 +240,15 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 | 4 | 0.0280 ± 0.0005 | 0.4080 ± 0.0095 | 0.7189 ± 0.0112 | 0.9652 ± 0.0037 | 35.6 ± 3.8 |
 | 6 | 0.0373 ± 0.0003 | 0.3545 ± 0.0141 | 0.7773 ± 0.0083 | 0.9342 ± 0.0080 | 67.4 ± 8.2 |
 | *Real vs real* | *0.0098* | *0.5986* | *0.4839* | *0.0098* | *0.7402* | *1.0000* | – |
+
+**CFG 1, 2, 4**
+<p align="center">
+<img src="ptv3_dit_30k_256_v/cfg_sweep/cfg_1.png" width=30%>
+  <   >
+<img src="ptv3_dit_30k_256_v/cfg_sweep/cfg_2.png" width=30%>
+  <   >
+<img src="ptv3_dit_30k_256_v/cfg_sweep/cfg_4.png" width=30%>
+</p>
 
 **Observations**
 - Guidance never improves MMD. It trades diversity for class clarity.
@@ -207,14 +271,20 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
   7. DiT eps 0.922
   8. PTv3 x 0.899
   9. PTv3 eps 0.617
-- Conditioning inside every block is the largest architectural effect.
-  PTv3 → PTv3+DiT: x 0.899 → 0.984, v 0.941 → 0.979, eps 0.617 → 0.961.
+    
+- **Conditioning inside every block** is the largest architectural effect.
+  PTv3 → PTv3+DiT:
+  1. x 0.899 → 0.984
+  2. v 0.941 → 0.979
+  3. eps 0.617 → 0.961.
   
-- 1. PTv3+DiT is the most robust to the prediction space (accuracy 0.961–0.984).
+- **Best model for class accuracy**
+  1. PTv3+DiT is the most robust to the prediction space (accuracy 0.961–0.984).
   2. DiT ranges 0.922–0.976.
   3. Base PTv3 0.617–0.941.
 
-- 1. DiT and PTv3+DiT tie on v (0.976 vs 0.979, MMD 0.0107 vs 0.0108) at similar size (15.2M vs 15.09M).
+- **Best prediction parameter**
+  1. DiT and PTv3+DiT tie on v (0.976 vs 0.979, MMD 0.0107 vs 0.0108) at similar size (15.2M vs 15.09M).
   2. PTv3+DiT is better on x (0.984 vs 0.938) and eps (0.961 vs 0.922).
   3. The DiT works well only with v.
   
