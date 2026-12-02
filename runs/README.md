@@ -34,7 +34,10 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
   <    >
   <img src="ptv3_dit_30k_256_x/ckpt_eval.png" width=45%>
 </p>
-  
+
+- DiT and PTv3+DiT models lead in different metrics with highest class accuracy strongly achieved by PTv3+DiT.
+- DiT overcomes with 1-NNA, which means the generated shaps are more likely to be wrongly mistaken for real ones.
+
 ### v-prediction
 
 | Model | MMD-CD ↓ | COV-CD ↑ | 1-NNA (0.5 ideal) | Class acc ↑ | NN-Chamfer ↓ | NN-EMD ↓ |
@@ -50,6 +53,8 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
   <img src="ptv3_dit_30k_256_v/ckpt_eval.png" width=45%>
 </p>
 
+- DiT leads for v prediction. However some of the metric results are closely related to PTv3+DiT due to the fluctuations in standard deviation.
+
 ### eps-prediction
 
 | Model | MMD-CD ↓ | COV-CD ↑ | 1-NNA (0.5 ideal) | Class acc ↑ | NN-Chamfer ↓ | NN-EMD ↓ |
@@ -64,6 +69,9 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
   <     >
   <img src="ptv3_dit_30k_256_eps/ckpt_eval.png" width=45%>
 </p>
+
+- PTv3+DiT outperforms every other model in generating by eps prediction
+- PTv3 reachest the worst class accuracy and 1-NNA.
 
 ### Average over x, v, eps
 
@@ -98,9 +106,18 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 | PTv3+DiT v | 0.01460 | 0.01026 | 0.01591 | 0.00875 | **0.00788** | 0.00728 | **0.00868** | 0.01265 |
 | PTv3+DiT eps | 0.01378 | 0.01042 | **0.01545** | 0.00888 | 0.00820 | 0.00754 | 0.00874 | 0.01312 |
 
-- Rectangle, triangle and cross have the highest MMD in every run
+- Rectangle, triangle and cross have the highest MMD in every run, this may partly reflect how hard each shape is to match.
 - Circle, hexagon, pentagon and star the lowest.
-- There is no per-class real-vs-real score, so this may partly reflect how hard each shape is to match.
+- For each model the following are observed:
+  1. Among DiT: v-prediction achievest the best MMD scored accross all except trangle
+  2. Among PTv3: x-prediction leads on almost all shapes apart from cross
+  3. Among PTv3+DiT: Results vary more, x-prediction generally best apart from rectabgle
+
+- Which model reflects shapes best?
+  1. Triangle, square, rectangle, pentagon, hexagon -> PTv3 x
+  2. Circle -> PTv3 x, PTv3+DiT x
+  3. Star -> PTv3+DiT x,v
+  4. Cross -> DiT v, PTv3+DiT x
 
 ## Confusion matrix (classifier accuracy)
 
@@ -114,6 +131,8 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 | DiT | 0.9383 ± 0.0088 | 0.9764 ± 0.0053 | 0.9221 ± 0.0083 |
 | PTv3 | 0.8992 ± 0.0044 | 0.9414 ± 0.0090 | 0.6168 ± 0.0221 |
 | PTv3+DiT | **0.9836 ± 0.0033** | **0.9785 ± 0.0054** | **0.9611 ± 0.0068** |
+
+- Class accuracy lead for every prediction by PTv3+DiT.
 
 **DiT Confusion Matrix: Best case, v-prediction**
 <p align="center">
@@ -154,9 +173,10 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 | PTv3+DiT v | **circle → hexagon (44)**, hexagon → pentagon (10), pentagon → square (9) |
 | PTv3+DiT eps | **circle → hexagon (55)**, pentagon → hexagon (40), pentagon → square (13) |
 
-- **Circle → hexagon is the leading mix-up of the best models** (all three PTv3+DiT runs and DiT v). This causes the flat-sided circles seen in the plots.
-- **Pentagon → hexagon is large for DiT x/eps and PTv3 x (98, 117, 126)** and small for PTv3+DiT x and DiT v (15, 30). Errors seem to go towards the shape with more sides.
-- **Base PTv3 eps fails across many measurements** in evaluation as well as class mix-up observed above.
+- Circle → hexagon is the leading mix-up of the best models (all three PTv3+DiT runs and DiT v). This causes the flat-sided circles seen in the plots.
+- Pentagon → hexagon is large for DiT x/eps and PTv3 x and small for PTv3+DiT x and DiT v.
+- Errors seem to go towards the shape with more sides.
+- Base PTv3 eps fails across many measurements in evaluation as well as class mix-up observed above.
 
 ## Guidance (cfg) sweep
 - Sweep: cfg 1, 1.5, 2, 3, 4, 6. 128 clouds per class, 5 noise seeds, the same seeds for every cfg value.
@@ -255,8 +275,8 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 - It helps the weaker models most, and best gain in classifier accuracy.
 - The best models do not need it. 
 - It does not improve base PTv3 eps, still far below the other runs.
-- Circle → hexagon gets worse with guidance, it does not fix flat-sided circles.
-- From cfg 3 the shapes break. Triangle is the main victim (triangle → rectangle / circle, star → triangle).
+- Circle → hexagon gets worse with guidance, flat circles turn into squares.
+- From cfg 3 the shapes break and cfg destroys generation.
 
 ## Overall observations
 
@@ -291,7 +311,7 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 - 1. eps is the worst prediction space for every architecture on classifier accuracy.
   2. v is best for DiT and base PTv3.
   3. For PTv3+DiT x and v are equal within noise.
-  4. On MMD, x is best for both PTv3 models and v for the DiT.
+  4. On MMD, x is best for both PTv3 models and v is the best for the DiT.
      
 - Rectangle, triangle and cross are the hardest classes in every run (per-class MMD).
 - Speed: PTv3+DiT was about 2.5× faster per step than the 15.2M DiT.
