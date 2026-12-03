@@ -321,6 +321,6 @@ Patch 256 on 256 points -> every PTv3 block attends over the whole cloud.
 - **MMD-CD:** average distance from each real cloud to its closest generated cloud (lower is better).
 - **COV-CD:** share of real clouds that are the closest match of some generated cloud (higher is better).
 - **1-NNA:** how often a cloud's nearest neighbour comes from its own set, 0.5 -> the generated and real sets cannot be told apart.
-- **Class acc:** the generated cloud is assigned to the class of its nearest real cloud, ceiling 0.7402 (real vs real).
+- **Class acc:** the generated cloud is assigned to the class of its nearest real cloud.
 - **NN-Chamfer / NN-EMD:** distance to the nearest real cloud of the same class.
 - **Real vs real:** a second set of real clouds scored against the reference set, the best a generator can reach with this many samples.
