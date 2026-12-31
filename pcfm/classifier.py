@@ -14,18 +14,18 @@ import torch.nn.functional as F
 
 
 class PointClassifier(nn.Module):
-    def __init__(self, num_classes, dim=128, depth=4, heads=4, fourier=6):
+    def __init__(self, num_classes, dim=128, depth=4, heads=4, fourier=6, in_ch=2):
         super().__init__()
         self.register_buffer("freqs", (2.0 ** torch.arange(fourier)) * math.pi)
-        self.inp = nn.Linear(2 + 4 * fourier, dim)
+        self.inp = nn.Linear(in_ch + 2 * in_ch * fourier, dim)    # in_ch=2: 2 + 4*fourier
         layer = nn.TransformerEncoderLayer(dim, heads, dim * 4, dropout=0.0, activation="gelu",
                                            batch_first=True, norm_first=True)
         self.enc = nn.TransformerEncoder(layer, depth, enable_nested_tensor=False)
         self.norm = nn.LayerNorm(dim)
         self.head = nn.Linear(2 * dim, num_classes)
 
-    def forward(self, x):                                 
-        a = x.unsqueeze(-1) * self.freqs             
+    def forward(self, x):                                   # x: (B, N, D) -> logits (B, C)
+        a = x.unsqueeze(-1) * self.freqs                    # (B, N, 2, F)
         f = torch.cat([x, a.sin().flatten(2), a.cos().flatten(2)], -1)
         h = self.norm(self.enc(self.inp(f)))
         return self.head(torch.cat([h.mean(1), h.max(1).values], -1))
@@ -43,7 +43,7 @@ def train_classifier(sampler, aug, steps=4000, bs=128, lr=3e-4, device="cpu"):
     torch.manual_seed(0)
     g = torch.Generator(device=device)
     g.manual_seed(12345)
-    clf = PointClassifier(sampler.num_classes).to(device)
+    clf = PointClassifier(sampler.num_classes, in_ch=sampler.in_ch).to(device)
     opt = torch.optim.AdamW(clf.parameters(), lr=lr, weight_decay=0.01)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: 0.5 * (1 + math.cos(math.pi * min(s / steps, 1.0))))
     clf.train()
@@ -65,12 +65,11 @@ def load_or_train(path, sampler, aug, device, steps=4000):
     if os.path.exists(path):
         ck = torch.load(path, map_location="cpu", weights_only=False)
         if ck["shapes"] == sampler.names:
-            clf = PointClassifier(sampler.num_classes).to(device)
+            clf = PointClassifier(sampler.num_classes, in_ch=sampler.in_ch).to(device)
             clf.load_state_dict(ck["state"])
             print(f"[classifier] loaded {path}")
             return clf.eval()
         print(f"[classifier] {path} was trained for other shapes -> retraining")
-        
     print(f"[classifier] training ({steps} steps) ...")
     clf = train_classifier(sampler, aug, steps, device=device)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)

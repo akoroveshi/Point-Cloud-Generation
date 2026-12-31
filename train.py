@@ -1,4 +1,4 @@
-"""Flow matching on 2D point-cloud shapes (overfit mode, EMA, val, resume).
+"""Flow matching on point clouds: 2D toy shapes (default) or 3D ShapeNet (--dataset shapenet).
 
   # 1) pipeline check with the per-point MLP, one fixed clean cloud per shape (no augmentation)
   python train.py --model mlp --overfit 4 --pred x --steps 3000 --out runs/mlp_overfit
@@ -12,8 +12,10 @@
   
   # 4) baseline: point DiT on the full augmented toy distribution
   python train.py --model dit --pred x --steps 30000 --out runs/dit_x
+  
+  # 5) 3D: ShapeNet airplane/chair/car, 2048 points (data made by prepare_shapenet.py), final 2D model: PTv3 + adaLN-Zero, v
+  python train.py --dataset shapenet --data_root data/shapenet --model ptv3_dit --pred v --bs 32 --out runs/sn_ptv3_dit_v
 """
-
 import argparse
 import copy
 import os
@@ -21,7 +23,7 @@ import time
 
 import torch
 
-from pcfm.data.shapes import DEFAULT_SHAPES, SHAPES, ShapeSampler, aug_kwargs
+from pcfm.data import DEFAULT_CATEGORIES, DEFAULT_SHAPES, SHAPES, SYNSETS, aug_kwargs, build_sampler
 from pcfm.flow_matching import fm_loss, sample
 from pcfm.metrics import chamfer, nn_chamfer
 from pcfm.models import MODEL_CHOICES, build_model
@@ -37,8 +39,13 @@ def ema_update(ema, model, decay):
 def main():
     ap = argparse.ArgumentParser()
     # data
+    ap.add_argument("--dataset", default="shapes", choices=["shapes", "shapenet"])
+    ap.add_argument("--data_root", default="data/shapenet", help="shapenet: folder made by prepare_shapenet.py")
+    ap.add_argument("--categories", nargs="+", default=DEFAULT_CATEGORIES, help=f"shapenet: choose from {sorted(SYNSETS)}")
+    ap.add_argument("--norm", default="unit_ball", choices=["unit_ball", "std"], help="shapenet normalisation (see pcfm/data/shapenet.py)")
+    ap.add_argument("--eval_split", default="val", choices=["val", "test"], help="shapenet: split used as reference set")
     ap.add_argument("--shapes", nargs="+", default=DEFAULT_SHAPES, help=f"choose from {sorted(SHAPES)}")
-    ap.add_argument("--n_points", type=int, default=256)
+    ap.add_argument("--n_points", type=int, default=None, help="default: 256 (shapes), 2048 (shapenet)")
     ap.add_argument("--mode", default="outline", choices=["outline", "filled"])
     ap.add_argument("--no_rot", action="store_true", help="disable random rotation")
     ap.add_argument("--scale_min", type=float, default=0.6)
@@ -51,8 +58,8 @@ def main():
     ap.add_argument("--depth", type=int, default=8)
     ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--fourier", type=int, default=8, help="number of Fourier frequencies for coordinates")
-    ap.add_argument("--patch", type=int, default=64, help="ptv3: points per attention patch")
-    ap.add_argument("--grid_res", type=int, default=32, help="ptv3: xCPE grid resolution at the first stage")
+    ap.add_argument("--patch", type=int, default=None, help="ptv3: points per attention patch (default: 64 shapes, 256 shapenet)")
+    ap.add_argument("--grid_res", type=int, default=None, help="ptv3: xCPE grid resolution at the first stage (default: 32 for 2D, 16 for 3D)")
     # flow matching
     ap.add_argument("--pred", default="x", choices=["x", "eps", "v"])
     ap.add_argument("--loss_space", default="v", choices=["v", "native"])
@@ -78,6 +85,11 @@ def main():
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = ap.parse_args()
 
+    three_d = args.dataset == "shapenet"
+    args.n_points = args.n_points or (2048 if three_d else 256)
+    args.patch = args.patch or (256 if three_d else 64)
+    args.grid_res = args.grid_res or (16 if three_d else 32)
+    args.in_ch = 3 if three_d else 2
     torch.manual_seed(0)
     os.makedirs(args.out, exist_ok=True)
     dev, overfit = args.device, args.overfit > 0
@@ -86,25 +98,33 @@ def main():
     p_drop = 0.0 if (overfit and args.cfg == 1.0) else args.p_drop
     aug = aug_kwargs(args)
 
-    sampler = ShapeSampler(args.shapes[:args.overfit] if overfit else args.shapes, args.n_points, args.mode, dev)
+    if three_d:
+        args.categories = args.categories[:args.overfit] if overfit else args.categories
+    names_arg = (args.categories if three_d else args.shapes)
+    sampler = build_sampler(args, dev, names_arg[:args.overfit] if overfit else names_arg)
+    if three_d:
+        args.norm_stats = sampler.stats        # saved in the checkpoints
     C, names = sampler.num_classes, sampler.names
     g = torch.Generator(device=dev)
-    g.manual_seed(0)  # generator for the on-the-fly training data
+    g.manual_seed(0)  # generator for the training data
 
     if overfit:
         Xo, Yo = sampler.fixed_set(1, seed=0, augment=False)
-        Xf, _ = sampler.fixed_set(1, seed=1, augment=False)
-        floor = chamfer(Xo, Xf).mean().item()
         print(f"[overfit] {C} fixed clean clouds: {names}")
-        print(f"[overfit] Chamfer floor (independent resample of the same shapes) = {floor:.5f}")
+        if three_d:     
+            floor = float("nan")
+        else:
+            Xf, _ = sampler.fixed_set(1, seed=1, augment=False)
+            floor = chamfer(Xo, Xf).mean().item()
+            print(f"[overfit] Chamfer floor (independent resample of the same shapes) = {floor:.5f}")
     else:
-        Xv, Yv = sampler.fixed_set(args.val_per_class, seed=1234, augment=True, **aug)
-        Xr, Yr = sampler.fixed_set(6, seed=999, augment=True, **aug)
+        Xv, Yv = sampler.fixed_set(args.val_per_class, seed=1234, augment=True, split="val", **aug)
+        Xr, Yr = sampler.fixed_set(6, seed=999, augment=True, split="test", **aug)
         floor = nn_chamfer(Xr, Yr, Xv, Yv).mean().item()
         print(f"[data] {C} shapes: {names} | val set: {len(Xv)} clouds")
         print(f"[data] nearest-val Chamfer of REAL clouds (reference floor) = {floor:.5f}")
 
-    model = build_model(args.model, C, args.dim, args.depth, args.heads, args.fourier, args.patch, args.grid_res).to(dev)
+    model = build_model(args.model, C, args.dim, args.depth, args.heads, args.fourier, args.patch, args.grid_res, in_ch=args.in_ch).to(dev)
     ema = copy.deepcopy(model).eval().requires_grad_(False)
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.0)
     start = 0
@@ -114,7 +134,8 @@ def main():
         start = ck["step"]
         print(f"resumed from {args.resume} at step {start}")
     print(f"{args.model}: {sum(p.numel() for p in model.parameters()) / 1e6:.2f}M params | pred={args.pred} "
-          f"loss_space={args.loss_space} lr={lr} ema={ema_decay} | {args.n_points} points, mode={args.mode}")
+          f"loss_space={args.loss_space} lr={lr} ema={ema_decay} | {args.n_points} points, "
+          f"{args.dataset}{'' if three_d else ', mode=' + args.mode}")
 
     @torch.no_grad()
     def val_loss():
@@ -138,11 +159,11 @@ def main():
         else:
             k = 6
             y = torch.arange(C, device=dev).repeat_interleave(k)
-            gen = sample(ema, y, C, args.pred, (len(y), args.n_points, 2), steps=args.sample_steps,
+            gen = sample(ema, y, C, args.pred, (len(y), args.n_points, args.in_ch), steps=args.sample_steps,
                          cfg=args.cfg, device=dev)
             print(f"  [sample @ {step}] mean Chamfer to nearest val cloud of the same class = "
                   f"{nn_chamfer(gen, y, Xv, Yv).mean():.5f} (real-cloud floor {floor:.5f})")
-            save_class_grid(path, gen.view(C, k, args.n_points, 2).cpu(), names)
+            save_class_grid(path, gen.view(C, k, args.n_points, args.in_ch).cpu(), names)
 
     def save_ckpt(step):
         torch.save({"model": model.state_dict(), "ema": ema.state_dict(), "opt": opt.state_dict(), "step": step,

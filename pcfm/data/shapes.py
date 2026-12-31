@@ -1,11 +1,12 @@
-"""Toy 2D point-cloud dataset
+"""Toy 2D point-cloud dataset: basic shapes, generated on the fly.
+
 Every shape is a closed polygon (curved shapes are approximated by many vertices), normalised so that
 its largest distance from the centre is 1. A sample is N points drawn
-
-  * mode="outline": uniformly along the boundary (by arc length)
-  * mode="filled" : uniformly inside the polygon (rejection sampling)
-  
+  - mode="outline": uniformly along the boundary (by arc length), or
+  - mode="filled" : uniformly inside the polygon (rejection sampling),
 then optionally augmented with a random rotation, scale, translation and per-point jitter.
+
+The points of a sample are an unordered set (i.i.d. draws, so their order carries no information).
 """
 import math
 
@@ -73,6 +74,7 @@ def normalize(v):
 
 # sampler
 class ShapeSampler:
+    in_ch = 2
     def __init__(self, shapes=None, n_points=256, mode="outline", device="cpu", oversample=16):
         shapes = list(shapes or DEFAULT_SHAPES)
         for s in shapes:
@@ -99,7 +101,6 @@ class ShapeSampler:
             seg = torch.searchsorted(e["cum_end"], u).clamp_(max=len(e["len"]) - 1)
             t = ((u - (e["cum_end"][seg] - e["len"][seg])) / e["len"][seg]).unsqueeze(-1)
             return e["a"][seg] + t * (e["b"][seg] - e["a"][seg])
-        
         # filled: draw candidates in the bounding square [-1,1]^2, keep those inside (ray casting)
         M = self.n * self.oversample
         cand = torch.rand(k, M, 2, generator=g, device=dev) * 2 - 1
@@ -121,7 +122,7 @@ class ShapeSampler:
                 out[idx] = self._sample_class(c, len(idx), g)
         return out
 
-    # augmentation
+    # augmentation 
     def augment(self, x, g=None, rot=True, scale=(0.6, 1.0), trans=0.3, jitter=0.01):
         B, dev = x.shape[0], x.device
         if rot:
@@ -141,7 +142,7 @@ class ShapeSampler:
         x = self.canonical(y, g)
         return (self.augment(x, g, **aug) if augment else x), y
 
-    def fixed_set(self, per_class=1, seed=0, augment=False, **aug):
+    def fixed_set(self, per_class=1, seed=0, augment=False, split=None, **aug):   # `split` only exists for ShapeNet
         """Deterministic set: `per_class` clouds of every shape (same seed -> same clouds)."""
         g = torch.Generator(device=self.device)
         g.manual_seed(seed)

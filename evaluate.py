@@ -3,15 +3,15 @@
   python evaluate.py --ckpt runs/dit_x/ckpt.pt                  # distribution metrics vs. held-out real clouds
   python evaluate.py --ckpt runs/dit_overfit/ckpt.pt            # overfit checkpoint: error to the training clouds
 
-Normal checkpoint: generates --n_per_class clouds per shape and compares them with a fixed validation set
-A second, independent set of REAL clouds is scored the same way: the best values a perfect generator could reach (finite-sample floor).
+Normal checkpoint: generates --n_per_class clouds per shape and compares them with a fixed validation set. 
+A second, independent set of real clouds is scored the same way and  it shows the best values a perfect generator could reach.
 """
 import argparse
 import os
 import numpy as np
 import torch
 
-from pcfm.data.shapes import ShapeSampler, aug_kwargs
+from pcfm.data import aug_kwargs, build_sampler
 from pcfm.flow_matching import sample
 from pcfm.metrics import chamfer, class_accuracy, distribution_metrics, emd, nn_chamfer, nn_emd
 from pcfm.models import build_model
@@ -24,8 +24,12 @@ def main():
     ap.add_argument("--n_per_class", type=int, default=64)
     ap.add_argument("--steps", type=int, default=50)
     ap.add_argument("--cfg", type=float, default=1.0)
-    ap.add_argument("--seeds", type=int, default=0, help="noise seeds (overfit checkpoints)")
+    ap.add_argument("--seeds", type=int, default=0,
+                    help="number of noise seeds; 0 = automatic (overfit checkpoints 3, normal checkpoints 5). "
+                         "Normal checkpoints: every metric is reported as mean +- std over the seeds")
     ap.add_argument("--bs", type=int, default=256)
+    ap.add_argument("--emd_per_class", type=int, default=0,
+                    help="score EMD only for the first k generated clouds of every class (0 = all). EMD is slow for 2048 points: use ~16")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = ap.parse_args()
     dev = args.device
@@ -33,8 +37,10 @@ def main():
     ck = torch.load(args.ckpt, map_location="cpu", weights_only=False)
     a, names = ck["args"], ck["shapes"]
     C = len(names)
-    sampler = ShapeSampler(names, a["n_points"], a["mode"], dev)
-    model = build_model(a["model"], C, a["dim"], a["depth"], a["heads"], a["fourier"], a.get("patch", 64), a.get("grid_res", 32), a.get("cond")).to(dev)
+    sampler = build_sampler(a, dev, names)
+    D = a.get("in_ch", 2)
+    model = build_model(a["model"], C, a["dim"], a["depth"], a["heads"], a["fourier"], a.get("patch", 64), a.get("grid_res", 32),
+                        a.get("cond"), D).to(dev)
     model.load_state_dict(ck["ema"])  # EMA weights
     model.eval()
     aug = aug_kwargs(a)
@@ -44,7 +50,7 @@ def main():
     def generate(y, steps, method="heun", seed=0):
         g = torch.Generator(device=dev)
         g.manual_seed(seed)
-        out = [sample(model, y[i:i + args.bs], C, a["pred"], (len(y[i:i + args.bs]), a["n_points"], 2),
+        out = [sample(model, y[i:i + args.bs], C, a["pred"], (len(y[i:i + args.bs]), a["n_points"], D),
                       steps=steps, cfg=args.cfg, method=method, device=dev, generator=g)
                for i in range(0, len(y), args.bs)]
         return torch.cat(out)
@@ -64,26 +70,32 @@ def main():
                 print(f"{method + '/' + str(steps):>10s} {cd.mean():10.5f} {cd.max():10.5f} {em.mean():10.5f}")
         return
 
-    ref, ry = sampler.fixed_set(args.n_per_class, seed=1234, augment=True, **aug)
-    real2, ry2 = sampler.fixed_set(args.n_per_class, seed=999, augment=True, **aug)
+    # Toy shapes: both sets are fresh draws. 
+    # ShapeNet: reference set = val split, second real set = test split
+    ref, ry = sampler.fixed_set(args.n_per_class, seed=1234, augment=True, split="val", **aug)
+    real2, ry2 = sampler.fixed_set(args.n_per_class, seed=999, augment=True, split="test", **aug)
+    for c in range(C):
+        if (ry == c).sum() != args.n_per_class or (ry2 == c).sum() != args.n_per_class:
+            print(f"WARNING: class {names[c]} has only {(ry == c).sum().item()} reference / {(ry2 == c).sum().item()} real-vs-real shapes "
+                  f"for n_per_class={args.n_per_class}: COV-CD and 1-NNA assume equal set sizes, lower --n_per_class")
     y = torch.arange(C, device=dev).repeat_interleave(args.n_per_class)
     mr, _ = distribution_metrics(real2, ry2, ref, ry, C)
     names_m = ["MMD-CD (lower better)", "COV-CD (higher better)", "1-NNA (50% ideal)", "class accuracy",
                "nearest-ref Chamfer", "nearest-ref EMD"]
     real_vals = np.array([float(mr["mmd_cd"]), float(mr["cov_cd"]), float(mr["nna"]),
                           float(class_accuracy(real2, ry2, ref, ry)),
-                          nn_chamfer(real2, ry2, ref, ry).mean().item(), nn_emd(real2, ry2, ref, ry).mean().item()])
+                          nn_chamfer(real2, ry2, ref, ry).mean().item(), nn_emd(real2, ry2, ref, ry, args.emd_per_class).mean().item()])
     vals, pers = [], []
     for sd in range(n_seeds):
         gen = generate(y, args.steps, seed=sd)
         mg, per = distribution_metrics(gen, y, ref, ry, C)
         vals.append([float(mg["mmd_cd"]), float(mg["cov_cd"]), float(mg["nna"]),
                      float(class_accuracy(gen, y, ref, ry)),
-                     nn_chamfer(gen, y, ref, ry).mean().item(), nn_emd(gen, y, ref, ry).mean().item()])
+                     nn_chamfer(gen, y, ref, ry).mean().item(), nn_emd(gen, y, ref, ry, args.emd_per_class).mean().item()])
         pers.append([float(v) for v in per["mmd_cd"]])
         print(f"  noise seed {sd + 1}/{n_seeds} done", flush=True)
         if sd == 0:
-            save_class_grid(os.path.splitext(args.ckpt)[0] + "_eval.png", gen.view(C, args.n_per_class, -1, 2)[:, :6].cpu(), names)
+            save_class_grid(os.path.splitext(args.ckpt)[0] + "_eval.png", gen.view(C, args.n_per_class, -1, D)[:, :6].cpu(), names)
     V, P = np.array(vals), np.array(pers)
     mean = V.mean(0)
     std = V.std(0, ddof=1) if n_seeds > 1 else np.zeros_like(mean)

@@ -42,15 +42,16 @@ def main():
     print(f"loaded {args.ckpt}: {a['model']}, pred={a['pred']}, trained with p_drop={a.get('p_drop')}")
     clf = load_or_train(args.clf, sampler, aug, dev, args.clf_steps)
 
-    ref, ry = sampler.fixed_set(n, seed=1234, augment=True, **aug)
-    real2, ry2 = sampler.fixed_set(n, seed=999, augment=True, **aug)
+    ref, ry = sampler.fixed_set(n, seed=1234, augment=True, split="val", **aug)
+    real2, ry2 = sampler.fixed_set(n, seed=999, augment=True, split="test", **aug)
     y = torch.arange(C, device=dev).repeat_interleave(n)
 
     mr, _ = distribution_metrics(real2, ry2, ref, ry, C)
     real_clf = (predict(clf, real2) == ry2).float().mean().item()
-    real = np.array([float(mr["mmd_cd"]), float(mr["cov_cd"]), float(mr["nna"]), nn_chamfer(real2, ry2, ref, ry).mean().item(), float(class_accuracy(real2, ry2, ref, ry)), real_clf, (1 - real_clf) * len(real2)])
-    results = []                                            
-
+    real = np.array([float(mr["mmd_cd"]), float(mr["cov_cd"]), float(mr["nna"]),
+                     nn_chamfer(real2, ry2, ref, ry).mean().item(), float(class_accuracy(real2, ry2, ref, ry)),
+                     real_clf, (1 - real_clf) * len(real2)])
+    results = []                                            # (cfg, mean (7,), std (7,))
     for cfg in args.cfg:
         vals, msum = [], torch.zeros(C, C, dtype=torch.long)
         for s in range(args.seeds):
@@ -62,7 +63,7 @@ def main():
                          nn_chamfer(gen, y, ref, ry).mean().item(), float(class_accuracy(gen, y, ref, ry)),
                          m.diag().sum().item() / m.sum().item(), float(m.sum().item() - m.diag().sum().item())])
             if s == 0:
-                save_class_grid(os.path.join(out, f"cfg_{cfg:g}.png"), gen.view(C, n, -1, 2)[:, :6].cpu(), names)
+                save_class_grid(os.path.join(out, f"cfg_{cfg:g}.png"), gen.view(C, n, -1, a.get('in_ch', 2))[:, :6].cpu(), names)
             print(f"  cfg {cfg:g}: noise seed {s + 1}/{args.seeds} done", flush=True)
         V = np.array(vals)
         results.append((cfg, V.mean(0), V.std(0, ddof=1) if args.seeds > 1 else np.zeros(len(METRICS))))
@@ -90,14 +91,14 @@ def main():
             w.writerow([cfg] + [v for k in range(len(METRICS)) for v in (mean[k], std[k])])
 
     if args.uncond:
-        yu = torch.full((8 * 6,), C, dtype=torch.long, device=dev)
+        yu = torch.full((C * 6,), C, dtype=torch.long, device=dev)
         gu = generate(model, a, C, yu, args.steps, 1.0, 0, device=dev)
         hist = torch.bincount(predict(clf, gu).cpu(), minlength=C).tolist()
-        msg = "unconditional samples (null class, 48 clouds), classifier votes: " + ", ".join(f"{nm} {h}" for nm, h in zip(names, hist))
+        msg = f"unconditional samples (null class, {C * 6} clouds), classifier votes: " + ", ".join(f"{nm} {h}" for nm, h in zip(names, hist))
         print("\n" + msg)
         with open(os.path.join(out, "cfg_sweep.txt"), "a") as f:
             f.write("\n" + msg + "\n")
-        save_class_grid(os.path.join(out, "uncond.png"), gu.view(8, 6, -1, 2).cpu(), ["uncond"] * 8)
+        save_class_grid(os.path.join(out, "uncond.png"), gu.view(C, 6, -1, a.get('in_ch', 2)).cpu(), ["uncond"] * C)
     print(f"saved to {out}")
 
 

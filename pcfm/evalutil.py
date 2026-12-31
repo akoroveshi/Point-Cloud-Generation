@@ -3,7 +3,7 @@ import os
 
 import torch
 
-from pcfm.data import ShapeSampler
+from pcfm.data import build_sampler
 from pcfm.flow_matching import sample
 from pcfm.models import build_model
 
@@ -12,9 +12,9 @@ def load_run(ckpt_path, device):
     """-> model (EMA weights, eval mode) saved in the checkpoint"""
     ck = torch.load(ckpt_path, map_location="cpu", weights_only=False)
     a, names = ck["args"], ck["shapes"]
-    sampler = ShapeSampler(names, a["n_points"], a["mode"], device)
+    sampler = build_sampler(a, device, names)
     model = build_model(a["model"], len(names), a["dim"], a["depth"], a["heads"], a["fourier"],
-                        a.get("patch", 64), a.get("grid_res", 32), a.get("cond")).to(device)
+                        a.get("patch", 64), a.get("grid_res", 32), a.get("cond"), a.get("in_ch", 2)).to(device)
     model.load_state_dict(ck["ema"])
     return model.eval(), sampler, a
 
@@ -23,7 +23,7 @@ def generate(model, a, num_classes, y, steps=50, cfg=1.0, seed=0, bs=256, device
     """Same noise for the same (y, seed, bs), changing only cfg gives paired samples."""
     g = torch.Generator(device=device)
     g.manual_seed(seed)
-    out = [sample(model, y[i:i + bs], num_classes, a["pred"], (len(y[i:i + bs]), a["n_points"], 2),
+    out = [sample(model, y[i:i + bs], num_classes, a["pred"], (len(y[i:i + bs]), a["n_points"], a.get("in_ch", 2)),
                   steps=steps, cfg=cfg, method="heun", device=device, generator=g)
            for i in range(0, len(y), bs)]
     return torch.cat(out)

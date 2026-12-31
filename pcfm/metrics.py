@@ -1,4 +1,4 @@
-"""Metrics for generated 2D point sets (all inputs are (B, N, 2) tensors).
+"""Metrics for generated point sets (all inputs are (B, N, D) tensors, D = 2 toy shapes or 3 ShapeNet).
 
 Chamfer distance (CD)  : mean squared distance to the nearest point of the other set, summed over both directions.
 EMD                    : mean Euclidean distance under the optimal one-to-one matching (Hungarian), equal set sizes.
@@ -6,7 +6,6 @@ MMD-CD  (lower better) : for every real set, the CD to its closest generated set
 COV-CD  (higher better): fraction of real sets that are the nearest real set of some generated set. Diversity.
 1-NNA   (50% is ideal) : leave-one-out 1-nearest-neighbour accuracy of telling generated from real sets.
 Class accuracy         : generated set's nearest real set (over all classes) has the requested class.
-
 The distribution metrics are computed per class and averaged, since generation is class-conditional.
 """
 import numpy as np
@@ -20,18 +19,23 @@ def chamfer(a, b):
 
 
 @torch.no_grad()
-def pairwise_chamfer(A, B):
-    """(G,N,2) x (R,M,2) -> (G,R) matrix of Chamfer distances."""
-    R = B.shape[0]
-    chunk = max(1, int(5e7 // (R * A.shape[1] * B.shape[1])))
-    out = []
-    for i in range(0, A.shape[0], chunk):
-        a = A[i:i + chunk]
-        ca = a.shape[0]
-        aa = a[:, None].expand(ca, R, *a.shape[1:]).reshape(ca * R, *a.shape[1:])
-        bb = B[None].expand(ca, R, *B.shape[1:]).reshape(ca * R, *B.shape[1:])
-        out.append(chamfer(aa, bb).view(ca, R))
-    return torch.cat(out)
+def pairwise_chamfer(A, B, budget=int(1e8)):
+    """(G,N,D) x (R,M,D) -> (G,R) matrix of Chamfer distances. 
+    Chunked over both sets (2048-point clouds: R*N*M would not fit in memory).
+    """
+    G, R, (N, D), M = A.shape[0], B.shape[0], A.shape[1:], B.shape[1]
+    cb = min(R, max(1, budget // (N * M)))
+    ca = max(1, budget // (N * M * cb))
+    out = torch.empty(G, R, device=A.device, dtype=A.dtype)
+    for i in range(0, G, ca):
+        a = A[i:i + ca]
+        for j in range(0, R, cb):
+            b = B[j:j + cb]
+            na, nb = a.shape[0], b.shape[0]
+            aa = a[:, None].expand(na, nb, N, D).reshape(na * nb, N, D)
+            bb = b[None].expand(na, nb, M, D).reshape(na * nb, M, D)
+            out[i:i + na, j:j + nb] = chamfer(aa, bb).view(na, nb)
+    return out
 
 
 def emd(a, b):
@@ -76,12 +80,17 @@ def class_accuracy(gen, gy, ref, ry):
 
 
 @torch.no_grad()
-def nn_emd(gen, gy, ref, ry):
-    """EMD between every generated set and its Chamfer-nearest real set of the same class"""
-    res = torch.empty(len(gen))
+def nn_emd(gen, gy, ref, ry, max_per_class=0):
+    """EMD between every generated set and its Chamfer-nearest real set of the same class.
+    Slow for 2048 points: max_per_class > 0 only scores the first k generated sets of each class.
+    
+    Returns the EMD of the scored sets (mean() is the mean over the scored sets)"""
+    res = []
     for c in gy.unique():
         gi = (gy == c).nonzero(as_tuple=True)[0]
         ri = (ry == c).nonzero(as_tuple=True)[0]
+        if max_per_class > 0:
+            gi = gi[:max_per_class]
         idx = pairwise_chamfer(gen[gi], ref[ri]).argmin(1)
-        res[gi.cpu()] = emd(gen[gi], ref[ri][idx])
-    return res
+        res.append(emd(gen[gi], ref[ri][idx]))
+    return torch.cat(res)
